@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>群論沙盒｜Cayley 表・子群・陪集・對稱群</title>
+<style>
+:root{--bg:#10131c;--card:#1a1f2e;--ink:#e9ecf5;--mut:#9aa5bd;--acc:#ffd166;--acc2:#6ee7c8;--acc3:#f78fb3;--ok:#7bf1a8;--line:#2b3350}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:20px 16px 4px;max-width:980px;margin:auto}h1{font-size:1.55rem;margin:.2em 0}.sub{color:var(--mut)}
+main{max-width:980px;margin:auto;padding:12px 16px 24px;display:grid;gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{margin:.1em 0 .5em;font-size:1.15rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+label{color:var(--mut);font-size:.92rem}
+select,input[type=number]{background:#0c0f18;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:1rem}
+button{background:var(--acc);color:#1c1500;border:0;border-radius:9px;padding:9px 14px;font-size:.96rem;font-weight:600;cursor:pointer}
+button.alt{background:#26304d;color:var(--ink)}button.sel{outline:2px solid var(--acc2)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:700;background:#12351f;color:var(--ok)}
+.badge.no{background:#3a2c10;color:var(--acc)}
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;font-family:ui-monospace,Menlo,monospace;font-size:.92rem}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:center;min-width:2.6em}
+th{background:#0c0f18;color:var(--mut)}
+td{cursor:pointer}td.hl{outline:2px solid #fff;outline-offset:-2px;font-weight:700}
+.out{background:#0c0f18;border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,monospace;font-size:.92rem;min-height:2.6em}
+.note{color:var(--mut);font-size:.9rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:#26304d;border-radius:999px;padding:5px 12px;cursor:pointer;border:1px solid var(--line);font-family:ui-monospace,monospace;font-size:.9rem}
+.chip.sel{border-color:var(--acc2);color:var(--acc2)}
+svg{width:100%;max-width:420px;height:auto;display:block;margin:auto}
+footer{max-width:980px;margin:auto;padding:0 16px 28px;color:var(--mut);font-size:.88rem}
+</style>
+</head>
+<body>
+<header>
+<h1>群論沙盒</h1>
+<p class="sub">循環群、Klein 四元群、S₃、D₄、四元數群 Q₈：看 Cayley 表、元素階、子群、陪集，並動手翻轉正方形與正三角形。</p>
+</header>
+<main>
+
+<section>
+<h2>① 選擇群</h2>
+<div class="row">
+<label>群
+<select id="group-sel">
+<option value="zn">循環群 Z_n（模 n 加法）</option>
+<option value="klein">Klein 四元群 V₄</option>
+<option value="s3" selected>對稱群 S₃（3 元素排列）</option>
+<option value="d4">二面體群 D₄（正方形對稱）</option>
+<option value="q8">四元數群 Q₈</option>
+</select></label>
+<label id="n-wrap" style="display:none">n <input type="number" id="zn-n" value="6" min="2" max="12"></label>
+<span id="abelian-badge" class="badge"></span>
+<span id="group-info" class="note"></span>
+</div>
+<p class="note" id="group-desc"></p>
+</section>
+
+<section>
+<h2>② Cayley 表（乘法表）</h2>
+<p class="note">第 i 列、第 j 行 = 第 i 個元素 ∘ 第 j 個元素（先作用右邊的）。顏色依結果元素編碼；點按任一格看運算細節。S₃ 用排列複合（f∘g)(x)=f(g(x))；D₄ 用 2×2 整數矩陣複合；Q₈ 用 i²=j²=k²=ijk=−1。</p>
+<div class="tablewrap" id="cayley"></div>
+<div class="out" id="cell-out">點按表格中的一格。</div>
+<h3>元素階與反元素</h3>
+<div class="out" id="orders-out"></div>
+</section>
+
+<section>
+<h2>③ 子群與陪集</h2>
+<p class="note">子群以窮舉所有含單位元素的子集、檢查封閉性與反元素求得（群階 ≤ 12，窮舉可行且結果精確）。點按一個子群 H，列出它的左陪集 gH 與右陪集 Hg；陪集把整個群分割成等大的塊（Lagrange 定理）。</p>
+<div class="chips" id="subgroups"></div>
+<div class="out" id="coset-out" style="margin-top:10px">點按上方子群。</div>
+</section>
+
+<section>
+<h2>④ 對稱視覺化</h2>
+<div class="row">
+<button type="button" id="shape-square" class="alt sel">正方形（D₄，8 個對稱）</button>
+<button type="button" id="shape-triangle" class="alt">正三角形（S₃ ≅ D₃，6 個對稱）</button>
+<button type="button" id="btn-reset-shape" class="alt">重置</button>
+</div>
+<svg id="shape-svg" viewBox="-1.5 -1.5 3 3" role="img" aria-label="對稱圖形"></svg>
+<div class="row chips" id="sym-btns"></div>
+<div class="out" id="sym-out">點按對稱操作，頂點標籤會跟著移動；連續操作等於在群裡相乘。</div>
+</section>
+
+</main>
+<footer>
+<p>免責聲明：教育用途。本頁群運算皆為精確的有限群運算（排列複合、整數矩陣、模加法、四元數規則），子群以窮舉求得；僅供學習抽象代數之用。</p>
+</footer>
+
+<script>
+"use strict";
+/* ---------- group constructions (exact arithmetic) ---------- */
+function makeGroup(id,name,desc,labels,mul,identity){
+  return{id:id,name:name,desc:desc,elements:labels.slice(),mul:mul,
+    identity:identity==null?0:identity,order:labels.length};
+}
+function cyclicGroup(n){
+  if(!Number.isInteger(n)||n<2||n>24)throw new Error("n 必須是 2..24 的整數");
+  const labels=[];for(let i=0;i<n;i++)labels.push(String(i));
+  return makeGroup("zn","循環群 Z_"+n,
+    "模 "+n+" 加法群：元素 0.."+(n-1)+"，運算為 (a+b) mod "+n+"。由 1 生成，是 Abel 群。",
+    labels,(i,j)=>(i+j)%n,0);
+}
+function kleinGroup(){
+  /* Z2 x Z2 */
+  const pairs=[[0,0],[1,0],[0,1],[1,1]],labels=["e","a","b","ab"];
+  return makeGroup("klein","Klein 四元群 V₄",
+    "V₄ ≅ Z₂×Z₂：每個非單位元素階都是 2，ab = ba。它不是循環群——沒有單一生成元。",
+    labels,(i,j)=>{const x=pairs[i][0]^pairs[j][0],y=pairs[i][1]^pairs[j][1];
+      return pairs.findIndex(p=>p[0]===x&&p[1]===y);},0);
+}
+function permCompose(f,g){return g.map(x=>f[x]);}        /* (f∘g)(x)=f(g(x)) */
+function permLabel(p){
+  const seen=[false,false,false],cycles=[];
+  for(let i=0;i<3;i++){if(seen[i]||p[i]===i){seen[i]=true;continue;}
+    const cyc=[];let x=i;while(!seen[x]){seen[x]=true;cyc.push(x+1);x=p[x];}
+    cycles.push("("+cyc.join("")+")");}
+  return cycles.length?cycles.join(""):"e";
+}
+function s3Group(){
+  const perms=[[0,1,2],[1,2,0],[2,0,1],[1,0,2],[2,1,0],[0,2,1]];
+  const labels=perms.map(permLabel);
+  const key=p=>p.join(",");
+  const index=new Map(perms.map((p,i)=>[key(p),i]));
+  const g=makeGroup("s3","對稱群 S₃",
+    "3 個元素的全部 6 個排列，運算為排列複合。它同構於正三角形的對稱群 D₃，是最小的非 Abel 群。",
+    labels,(i,j)=>index.get(key(permCompose(perms[i],perms[j]))),0);
+  g.perms=perms;return g;
+}
+function d4Group(){
+  /* 2x2 integer matrices: rotations r^k and reflections r^k s.
+     r = 90° CCW [[0,-1],[1,0]], s = reflect across x-axis [[1,0],[0,-1]] */
+  const mats=[],labels=[];
+  const rot=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]];
+  const rotNames=["e","r","r²","r³"];
+  for(let k=0;k<4;k++){mats.push(rot[k]);labels.push(rotNames[k]);}
+  const reflNames=["s","rs","r²s","r³s"];
+  for(let k=0;k<4;k++){const R=rot[k];
+    /* R * s where s=[1,0,0,-1]: [[a,-b],[c,-d]] */
+    mats.push([R[0],-R[1],R[2],-R[3]]);labels.push(reflNames[k]);}
+  const key=m=>m.join(",");
+  const index=new Map(mats.map((m,i)=>[key(m),i]));
+  function matMul(A,B){return[A[0]*B[0]+A[1]*B[2],A[0]*B[1]+A[1]*B[3],
+                              A[2]*B[0]+A[3]*B[2],A[2]*B[1]+A[3]*B[3]];}
+  const g=makeGroup("d4","二面體群 D₄",
+    "正方形的 8 個對稱：4 個旋轉（e, r, r², r³，r = 逆時針 90°）與 4 個鏡射（s, rs, r²s, r³s）。非 Abel：rs ≠ sr。",
+    labels,(i,j)=>index.get(key(matMul(mats[i],mats[j]))),0);
+  g.matrices=mats;return g;
+}
+function q8Group(){
+  /* elements: 1,-1,i,-i,j,-j,k,-k encoded as (sign, unit) unit 0=1,1=i,2=j,3=k */
+  const labels=["1","-1","i","-i","j","-j","k","-k"];
+  const enc=[[1,0],[-1,0],[1,1],[-1,1],[1,2],[-1,2],[1,3],[-1,3]];
+  /* unit multiplication table: [sign, unit] for i,j,k products */
+  const unitMul={ /* key u*10+v */
+    0:[1,0],1:[1,1],2:[1,2],3:[1,3],
+    10:[1,1],11:[-1,0],12:[1,3],13:[-1,2],
+    20:[1,2],21:[-1,3],22:[-1,0],23:[1,1],
+    30:[1,3],31:[1,2],32:[-1,1],33:[-1,0]};
+  return makeGroup("q8","四元數群 Q₈",
+    "Q₈ = {±1, ±i, ±j, ±k}，i²=j²=k²=ijk=−1。注意 ij=k 但 ji=−k，非 Abel；它只有一個二階元素（−1）。",
+    labels,(i,j)=>{const[si,ui]=enc[i],[sj,uj]=enc[j];
+      const[sm,um]=unitMul[ui*10+uj];const sign=si*sj*sm;
+      return enc.findIndex(e=>e[0]===sign&&e[1]===um);},0);
+}
+function getGroup(id,n){
+  if(id==="zn")return cyclicGroup(n==null?6:n);
+  if(id==="klein")return kleinGroup();
+  if(id==="s3")return s3Group();
+  if(id==="d4")return d4Group();
+  if(id==="q8")return q8Group();
+  throw new Error("未知群："+id);
+}
+/* ---------- generic group theory ---------- */
+function cayleyTable(g){const t=[];
+  for(let i=0;i<g.order;i++){const row=[];for(let j=0;j<g.order;j++)row.push(g.mul(i,j));t.push(row);}
+  return t;}
+function inverseOf(g,i){for(let j=0;j<g.order;j++)if(g.mul(i,j)===g.identity)return j;return null;}
+function elementOrder(g,i){let x=i;for(let k=1;k<=g.order;k++){if(x===g.identity)return k;x=g.mul(x,i);}return null;}
+function isAbelian(g){for(let i=0;i<g.order;i++)for(let j=0;j<g.order;j++)
+  if(g.mul(i,j)!==g.mul(j,i))return false;return true;}
+function center(g){const c=[];for(let i=0;i<g.order;i++){let ok=true;
+  for(let j=0;j<g.order;j++)if(g.mul(i,j)!==g.mul(j,i)){ok=false;break;}
+  if(ok)c.push(i);}return c;}
+function isSubgroup(g,subset){
+  const set=new Set(subset);
+  if(!set.has(g.identity)||set.size===0)return false;
+  for(const a of subset){if(!set.has(inverseOf(g,a)))return false;
+    for(const b of subset)if(!set.has(g.mul(a,b)))return false;}
+  return true;
+}
+function findSubgroups(g){
+  const others=[];for(let i=0;i<g.order;i++)if(i!==g.identity)others.push(i);
+  const subs=[];
+  for(let mask=0;mask<(1<<others.length);mask++){
+    const subset=[g.identity];
+    for(let i=0;i<others.length;i++)if(mask&(1<<i))subset.push(others[i]);
+    if(g.order%subset.length!==0)continue;      /* Lagrange pruning */
+    subset.sort((x,y)=>x-y);
+    if(isSubgroup(g,subset))subs.push(subset);
+  }
+  subs.sort((a,b)=>a.length-b.length||a.join(",").localeCompare(b.join(",")));
+  return subs;
+}
+function leftCosets(g,H){
+  const seen=new Set(),cosets=[];
+  for(let x=0;x<g.order;x++){if(seen.has(x))continue;
+    const coset=H.map(h=>g.mul(x,h)).sort((a,b)=>a-b);
+    coset.forEach(c=>seen.add(c));
+    cosets.push({rep:x,members:coset});}
+  return cosets;
+}
+function rightCosets(g,H){
+  const seen=new Set(),cosets=[];
+  for(let x=0;x<g.order;x++){if(seen.has(x))continue;
+    const coset=H.map(h=>g.mul(h,x)).sort((a,b)=>a-b);
+    coset.forEach(c=>seen.add(c));
+    cosets.push({rep:x,members:coset});}
+  return cosets;
+}
+function isNormalSubgroup(g,H){
+  const set=new Set(H);
+  for(let x=0;x<g.order;x++){const xi=inverseOf(g,x);
+    for(const h of H)if(!set.has(g.mul(g.mul(x,h),xi)))return false;}
+  return true;
+}
+function fmtSet(g,idxs){return"{"+idxs.map(i=>g.elements[i]).join(", ")+"}";}
+
+/* ---------- symmetry visualizer geometry ---------- */
+const SQUARE_VERTS=[[1,1],[-1,1],[-1,-1],[1,-1]];   /* CCW from top-right */
+const TRI_VERTS=[[0,1],[-0.866,-0.5],[0.866,-0.5]];
+function applyMatrix(m,v){return[m[0]*v[0]+m[1]*v[1],m[2]*v[0]+m[3]*v[1]];}
+function squareSymmetry(idx){ /* D4 element -> transformed vertex positions */
+  const g=d4Group();return SQUARE_VERTS.map(v=>applyMatrix(g.matrices[idx],v));}
+function triangleSymmetry(idx){ /* S3 perm: label i moves to position perm[i]... vertex i goes where? */
+  const g=s3Group(),p=g.perms[idx];
+  /* position of vertex i after applying permutation p to labels: newPos[p[i]] = oldPos[i] is label view;
+     geometric view: vertex at position i moves to position p[i]. */
+  const out=new Array(3);
+  for(let i=0;i<3;i++)out[p[i]]=TRI_VERTS[i];
+  return out;
+}
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const state={group:null,subgroups:[],selectedSubgroup:null,shape:"square",symState:null,symHistory:[]};
+const COLORS=["#3a4a6b","#7a4a21","#1f5c4d","#5c2e4d","#6b5a1f","#2e4a7a","#7a2e2e","#3d6b2e","#4d2e7a","#7a5a2e","#2e7a6b","#6b2e4d"];
+function setGroup(id,n){
+  state.group=getGroup(id,n);
+  state.subgroups=findSubgroups(state.group);
+  state.selectedSubgroup=null;
+  renderGroup();return state.group;
+}
+function renderGroup(){
+  const g=state.group,ab=isAbelian(g);
+  $("group-desc").textContent=g.desc;
+  $("group-info").textContent=g.name+"，階 |G| = "+g.order+"，單位元素 "+g.elements[g.identity]+
+    "，中心 Z(G) = "+fmtSet(g,center(g))+"，子群共 "+state.subgroups.length+" 個。";
+  const badge=$("abelian-badge");
+  badge.textContent=ab?"Abel 群（可交換）✓":"非 Abel 群";
+  badge.className="badge"+(ab?"":" no");
+  /* Cayley table */
+  let html="<table><tr><th>∘</th>"+g.elements.map(e=>"<th>"+e+"</th>").join("")+"</tr>";
+  for(let i=0;i<g.order;i++){html+="<tr><th>"+g.elements[i]+"</th>";
+    for(let j=0;j<g.order;j++){const r=g.mul(i,j);
+      html+='<td data-i="'+i+'" data-j="'+j+'" style="background:'+COLORS[r%COLORS.length]+'">'+g.elements[r]+"</td>";}
+    html+="</tr>";}
+  $("cayley").innerHTML=html+"</table>";
+  $("cayley").querySelectorAll("td").forEach(td=>{
+    td.addEventListener("click",()=>{
+      $("cayley").querySelectorAll("td.hl").forEach(x=>x.classList.remove("hl"));
+      td.classList.add("hl");
+      const i=+td.dataset.i,j=+td.dataset.j,r=g.mul(i,j),r2=g.mul(j,i);
+      $("cell-out").textContent=g.elements[i]+" ∘ "+g.elements[j]+" = "+g.elements[r]+
+        "\n反過來："+g.elements[j]+" ∘ "+g.elements[i]+" = "+g.elements[r2]+
+        (r===r2?"（此對可交換）":"（不可交換！）");
+    });});
+  $("cell-out").textContent="點按表格中的一格。";
+  $("orders-out").textContent=g.elements.map((e,i)=>
+    e+"：階 "+elementOrder(g,i)+"，反元素 "+g.elements[inverseOf(g,i)]).join("\n");
+  /* subgroups */
+  const wrap=$("subgroups");wrap.innerHTML="";
+  state.subgroups.forEach((H,idx)=>{
+    const b=document.createElement("button");b.type="button";b.className="chip";
+    b.textContent=fmtSet(g,H)+(isNormalSubgroup(g,H)?" ⊲":"");
+    b.addEventListener("click",()=>selectSubgroup(idx));
+    wrap.appendChild(b);});
+  $("coset-out").textContent="點按上方子群（⊲ 表示正規子群）。";
+}
+function selectSubgroup(idx){
+  const g=state.group,H=state.subgroups[idx];state.selectedSubgroup=H;
+  [...$("subgroups").children].forEach((c,i)=>c.classList.toggle("sel",i===idx));
+  const L=leftCosets(g,H),R=rightCosets(g,H);
+  $("coset-out").textContent="H = "+fmtSet(g,H)+"，|H| = "+H.length+
+    "，指數 [G:H] = "+(g.order/H.length)+(isNormalSubgroup(g,H)?"，H 是正規子群（左陪集 = 右陪集）":"，H 不是正規子群")+
+    "\n左陪集：\n"+L.map(c=>"  "+g.elements[c.rep]+"H = "+fmtSet(g,c.members)).join("\n")+
+    "\n右陪集：\n"+R.map(c=>"  H"+g.elements[c.rep]+" = "+fmtSet(g,c.members)).join("\n");
+  return{H:H,left:L,right:R};
+}
+/* symmetry visualizer */
+function symGroup(){return state.shape==="square"?d4Group():s3Group();}
+function baseVerts(){return state.shape==="square"?SQUARE_VERTS:TRI_VERTS;}
+function resetShape(){
+  const g=symGroup();state.symState=g.identity;state.symHistory=[];
+  renderShape();renderSymButtons();
+  $("sym-out").textContent="目前狀態：單位元素 "+g.elements[g.identity]+"。點按對稱操作。";
+}
+function renderShape(){
+  const g=symGroup(),verts=baseVerts();
+  let positions;
+  if(state.shape==="square")positions=verts.map(v=>applyMatrix(g.matrices[state.symState],v));
+  else{const p=g.perms[state.symState];positions=new Array(3);
+    for(let i=0;i<3;i++)positions[p[i]]=verts[i];}
+  const n=verts.length;
+  const pts=positions.map(v=>v[0].toFixed(3)+","+(-v[1]).toFixed(3)).join(" ");
+  let svg='<polygon points="'+pts+'" fill="rgba(255,209,102,.14)" stroke="#ffd166" stroke-width="0.035"/>';
+  svg+='<line x1="-1.4" y1="0" x2="1.4" y2="0" stroke="#2b3350" stroke-width="0.015"/>';
+  svg+='<line x1="0" y1="-1.4" x2="0" y2="1.4" stroke="#2b3350" stroke-width="0.015"/>';
+  positions.forEach((v,i)=>{
+    svg+='<circle cx="'+v[0]+'" cy="'+(-v[1])+'" r="0.17" fill="'+COLORS[i%COLORS.length]+'" stroke="#e9ecf5" stroke-width="0.02"/>';
+    svg+='<text x="'+v[0]+'" y="'+(-v[1]+0.07)+'" text-anchor="middle" font-size="0.22" fill="#fff" font-weight="bold">'+(i+1)+"</text>";});
+  $("shape-svg").innerHTML=svg;
+}
+function renderSymButtons(){
+  const g=symGroup(),wrap=$("sym-btns");wrap.innerHTML="";
+  g.elements.forEach((e,i)=>{
+    const b=document.createElement("button");b.type="button";b.className="chip";b.textContent=e;
+    b.addEventListener("click",()=>applySymmetry(i));
+    wrap.appendChild(b);});
+}
+function applySymmetry(i){
+  const g=symGroup();
+  state.symState=g.mul(i,state.symState);
+  state.symHistory.push(g.elements[i]);
+  renderShape();
+  $("sym-out").textContent="依序作用："+state.symHistory.join(" → ")+
+    "\n合成結果（後作用的寫左邊）= "+g.elements[state.symState];
+  return state.symState;
+}
+$("group-sel").addEventListener("change",()=>{
+  const id=$("group-sel").value;
+  $("n-wrap").style.display=id==="zn"?"":"none";
+  setGroup(id,parseInt($("zn-n").value,10)||6);
+});
+$("zn-n").addEventListener("input",()=>{
+  const n=parseInt($("zn-n").value,10);
+  if(Number.isInteger(n)&&n>=2&&n<=12)setGroup("zn",n);
+});
+$("shape-square").addEventListener("click",()=>{state.shape="square";
+  $("shape-square").classList.add("sel");$("shape-triangle").classList.remove("sel");resetShape();});
+$("shape-triangle").addEventListener("click",()=>{state.shape="triangle";
+  $("shape-triangle").classList.add("sel");$("shape-square").classList.remove("sel");resetShape();});
+$("btn-reset-shape").addEventListener("click",resetShape);
+
+setGroup("s3");
+resetShape();
+
+window.__app={state:state,getGroup:getGroup,cyclicGroup:cyclicGroup,kleinGroup:kleinGroup,
+  s3Group:s3Group,d4Group:d4Group,q8Group:q8Group,cayleyTable:cayleyTable,
+  inverseOf:inverseOf,elementOrder:elementOrder,isAbelian:isAbelian,center:center,
+  isSubgroup:isSubgroup,findSubgroups:findSubgroups,leftCosets:leftCosets,
+  rightCosets:rightCosets,isNormalSubgroup:isNormalSubgroup,fmtSet:fmtSet,
+  setGroup:setGroup,selectSubgroup:selectSubgroup,applySymmetry:applySymmetry,
+  resetShape:resetShape,squareSymmetry:squareSymmetry,triangleSymmetry:triangleSymmetry,
+  permCompose:permCompose,permLabel:permLabel};
+</script>
+</body>
+</html>
